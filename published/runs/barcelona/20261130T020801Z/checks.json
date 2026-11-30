@@ -70,6 +70,11 @@
     "detail": "official polygon layers contribute 4.45 km\u00b2"
   },
   {
+    "name": "official_live",
+    "status": "warn",
+    "detail": "live download failed; the committed snapshot was used for: public_green_over_half_ha"
+  },
+  {
     "name": "sampling_method",
     "status": "pass",
     "detail": "residents located with 'buildings' (configured: 'buildings')"
@@ -88,10 +93,5 @@
     "name": "units_grid_filled",
     "status": "pass",
     "detail": "0 units had no building footprints; residents sampled on a grid there: "
-  },
-  {
-    "name": "rank_drift",
-    "status": "pass",
-    "detail": "mean rank shift vs previous run 0.0 (max 0); limit 8"
   }
 ]
