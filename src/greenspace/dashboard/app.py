@@ -64,7 +64,6 @@ view = map_view(gj)
 # ------------------------------------------------------------------------------------------------ sidebar
 st.sidebar.title("🌳 Green Space Accessibility")
 st.sidebar.caption(f"**{meta['city']}** · data updated {fmt_dt(meta.get('finished_utc'), with_time=False)}")
-st.sidebar.caption(checks_headline(meta.get("checks_summary")))
 page = st.sidebar.radio("View", ["Overview", "Ranking", "Barri profile", "Priorities", "Equity", "Method & data"])
 st.sidebar.divider()
 st.sidebar.caption("Data: Ajuntament de Barcelona – Open Data BCN (CC BY 4.0); © OpenStreetMap contributors (ODbL).")
