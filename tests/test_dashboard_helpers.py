@@ -56,12 +56,15 @@ def test_source_rows_handles_real_and_partial_metadata():
            "population": {"resource": "2024_pad_mdbas.csv", "reference_year": 2024},
            "osm_green": {"api": "Overpass"},
            "official_polygons": {"public_green_over_half_ha": {"resource": "2019_pev_parcs_od.gpkg", "polygons_in_file": 190, "polygons_kept": 188},
-                                 "broken": {"error": "boom"}},
+                                 "broken": {"error": "boom"},
+                                 "snap": {"resource": "2019_pev.gpkg", "fallback": True, "live_error": "403"}},
            "exclusion_zone": {"features": ["Parc Natural de la Serra de Collserola"]},
            "stations": {"api": "Overpass"}, "resident_sampling": {"method": "buildings", "points": 66095},
            "register": {"resource": "parks.csv"}}
     r = source_rows(src)
-    assert len(r) == 10 and set(r["Licence"]) == {"CC BY 4.0", "ODbL"}
+    assert len(r) == 11 and set(r["Licence"]) == {"CC BY 4.0", "ODbL"}
+    assert "committed snapshot - live download failed" in " ".join(r["Dataset"])
+    assert "NOT LOADED (boom)" in " ".join(r["Dataset"])
     assert "188 of 190 polygons used" in " ".join(r["Dataset"]) and "66,095" in " ".join(r["Dataset"])
     assert "2019" in list(r.loc[r["Layer"] == "Parks > 0.5 ha (city)", "Reference"])
     assert list(source_rows({}).columns) == ["Layer", "Provider", "Dataset", "Reference", "Licence"] and source_rows(None).empty

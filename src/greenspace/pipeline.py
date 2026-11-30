@@ -164,6 +164,7 @@ def run_pipeline(cfg: CityConfig, data_dir="data", refresh: bool = False, force:
                    "register_match_rate": match,
                    "exclusion_zone_found": green.report["exclusion_zone_found"],
                    "official_km2": green.report["official_km2"],
+                   "official_fallback": [k for k, v in (prov.get("official_polygons") or {}).items() if v.get("fallback")],
                    "n_points": len(pts), "points_method": method,
                    "units_without_points": no_points, "units_grid_filled": grid_filled}
             checks = run_checks(b, ctx, cfg, previous=store.load_table())

@@ -18,6 +18,7 @@ sources:
     - label: public_green_over_half_ha              # "Public green spaces larger than 0.5 ha": parks, historic parks, squares, block interiors
       package: espais-verds-publics
       formats: [gpkg]
+      bundled: data_static/official/public_green_over_half_ha.gpkg
       name_contains: pev_parcs                      # pinned: the package/portal may add unrelated files
       exclude:
         rao_no_fet: [Privat, Obres]                 # private sites and works in progress are not usable green space
@@ -27,6 +28,7 @@ sources:
 green:                                              # APPROVED: parks = hybrid of OSM + the city's register
   use_osm: true
   use_official: true
+  official_required: true
   osm_tags:
     leisure: [park, garden, playground, common, recreation_ground]
     landuse: [grass, recreation_ground, village_green, meadow]

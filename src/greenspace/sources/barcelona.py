@@ -9,6 +9,7 @@ from ..ckan import CkanClient
 from ..config import CityConfig
 from ..geo import read_geo_bytes, valid
 from ..http import download_bytes
+from ..retry import call_with_retry
 from ..tabular import filter_features, find_col, latest_by_unit, norm
 
 log = logging.getLogger(__name__)
@@ -89,24 +90,67 @@ def load_register_points(client: CkanClient, cfg: CityConfig, prov: dict):
         return None
 
 
+OFFICIAL_RETRY_DELAY = 10.0
+
+
+def _prepare_official(src, g, cfg):
+    g = g[g.geom_type.isin(["Polygon", "MultiPolygon"])]
+    n_raw = int(len(g))
+    g = filter_features(g, src.layers, src.where, src.exclude)[["geometry"]]
+    return valid(g.to_crs(cfg.city.crs_proj)).reset_index(drop=True), n_raw
+
+
 def load_official_polygons(client: CkanClient, cfg: CityConfig, workdir: Path, prov: dict) -> dict:
-    """City-published green-space polygons (GeoPackage). A failing layer is skipped and recorded, not fatal."""
+    """City-published green-space polygons (GeoPackage).
+    1) live download from the portal (3 attempts)  2) the committed snapshot in `bundled`, if configured  3) recorded as an error
+    (the quality gate then rejects the run when green.official_required is true)."""
     out, info = {}, {}
     for src in cfg.sources.official_polygons:
-        try:
+        def attempt(_i, src=src):
             pkg = client.resolve_package([src.package], src.label)
             row = client.pick(pkg, tuple(src.formats), name_contains=src.name_contains or None)
             g = read_geo_bytes(download_bytes(row["url"], client.session), workdir, cfg.city.crs_wgs84, cfg.city.crs_proj)
-            g = g[g.geom_type.isin(["Polygon", "MultiPolygon"])]
-            n_raw = int(len(g))
-            g = filter_features(g, src.layers, src.where, src.exclude)[["geometry"]]
-            out[src.label] = valid(g.to_crs(cfg.city.crs_proj)).reset_index(drop=True)
-            log.info("official layer '%s': kept %d of %d polygons (layers=%s where=%s exclude=%s)",
-                     src.label, len(g), n_raw, src.layers or "all", src.where or "-", src.exclude or "-")
+            return pkg, row, g
+
+        filters = {"layers": src.layers, "where": src.where, "exclude": src.exclude}
+        layer = None
+        try:
+            pkg, row, g = call_with_retry(attempt, tries=3, base_delay=OFFICIAL_RETRY_DELAY, what=f"official layer '{src.label}'")
+            layer, n_raw = _prepare_official(src, g, cfg)
             info[src.label] = {"package": pkg, "resource": row["name"], "url": row["url"], "polygons_in_file": n_raw,
-                               "polygons_kept": int(len(g)), "filters": {"layers": src.layers, "where": src.where, "exclude": src.exclude}}
+                               "polygons_kept": int(len(layer)), "filters": filters}
+            log.info("official layer '%s': kept %d of %d polygons", src.label, len(layer), n_raw)
         except Exception as e:
-            log.warning("official layer '%s' skipped: %s: %s", src.label, type(e).__name__, e)
-            info[src.label] = {"error": f"{type(e).__name__}: {e}"}
+            live_err = f"{type(e).__name__}: {(str(e).strip().splitlines() or [''])[0][:300]}"
+            log.error("official layer '%s' live download FAILED: %s", src.label, live_err)
+            snap = Path(src.bundled) if src.bundled else None
+            if snap is not None and snap.exists():
+                try:
+                    g = read_geo_bytes(snap.read_bytes(), workdir, cfg.city.crs_wgs84, cfg.city.crs_proj)
+                    layer, n_raw = _prepare_official(src, g, cfg)
+                    log.warning("official layer '%s': USING THE BUNDLED SNAPSHOT %s (kept %d of %d polygons)", src.label, snap, len(layer), n_raw)
+                    info[src.label] = {"resource": snap.name, "fallback": True, "live_error": live_err, "polygons_in_file": n_raw,
+                                       "polygons_kept": int(len(layer)), "filters": filters}
+                except Exception as e2:
+                    info[src.label] = {"error": f"live: {live_err} | bundled snapshot: {type(e2).__name__}: {(str(e2).strip().splitlines() or [''])[0][:200]}"}
+            else:
+                info[src.label] = {"error": live_err + (" | no bundled snapshot configured" if not src.bundled else f" | bundled snapshot not found: {src.bundled}")}
+        if layer is not None:
+            out[src.label] = layer
     prov["official_polygons"] = info
     return out
+
+
+def snapshot_official(client: CkanClient, cfg: CityConfig, dest: Path) -> list:
+    """Download the official files once so they can be committed as the fallback snapshot (`greenspace fetch-official`)."""
+    dest.mkdir(parents=True, exist_ok=True)
+    res = []
+    for src in cfg.sources.official_polygons:
+        pkg = client.resolve_package([src.package], src.label)
+        row = client.pick(pkg, tuple(src.formats), name_contains=src.name_contains or None)
+        raw = call_with_retry(lambda _i: download_bytes(row["url"], client.session), tries=3,
+                              base_delay=OFFICIAL_RETRY_DELAY, what=f"download {src.label}")
+        path = dest / f"{src.label}.{row['format'] or 'gpkg'}"
+        path.write_bytes(raw)
+        res.append({"label": src.label, "file": str(path), "resource": row["name"], "bytes": len(raw)})
+    return res

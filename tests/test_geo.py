@@ -139,3 +139,27 @@ def test_natural_park_share_is_weighted_and_uses_the_buffer():
     out = natural_park_shares(pts, park, 500).set_index("barri_code")["natural_park_share"]
     assert out[1] == pytest.approx(100 / 400) and out[2] == pytest.approx(1.0)
     assert (natural_park_shares(pts, None, 500)["natural_park_share"] == 0).all()
+
+
+def test_official_layer_falls_back_to_the_committed_snapshot(tmp_path, monkeypatch):
+    from greenspace.sources import barcelona
+    from greenspace.config import from_dict
+    monkeypatch.setattr(barcelona, "OFFICIAL_RETRY_DELAY", 0)
+    snap = tmp_path / "official.gpkg"
+    gpd.GeoDataFrame({"rao_no_fet": [None, "Privat"]}, geometry=[box(0, 0, 100, 100), box(200, 0, 300, 100)], crs="EPSG:25831").to_file(snap, driver="GPKG")
+    cfg = from_dict({"sources": {"official_polygons": [{"label": "a", "package": "p", "bundled": str(snap), "exclude": {"rao_no_fet": ["Privat"]}}]}})
+
+    class DeadPortal:
+        session = None
+
+        def resolve_package(self, *a, **k):
+            raise ConnectionError("portal blocked")
+
+    prov = {}
+    out = barcelona.load_official_polygons(DeadPortal(), cfg, tmp_path, prov)
+    assert list(out) == ["a"] and len(out["a"]) == 1                       # the 'Privat' site was filtered out
+    assert prov["official_polygons"]["a"]["fallback"] is True and "portal blocked" in prov["official_polygons"]["a"]["live_error"]
+    cfg_missing = from_dict({"sources": {"official_polygons": [{"label": "a", "package": "p", "bundled": str(tmp_path / "nope.gpkg")}]}})
+    prov2 = {}
+    assert barcelona.load_official_polygons(DeadPortal(), cfg_missing, tmp_path, prov2) == {}
+    assert "error" in prov2["official_polygons"]["a"]

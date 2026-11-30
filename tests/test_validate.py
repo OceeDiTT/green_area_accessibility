@@ -109,3 +109,24 @@ def test_absurd_unit_cover_rejects_the_run():
     checks = run_checks(df, _ctx(), cfg)
     assert has_failures(checks) and _status(checks, "unit_cover_sane") == "fail"
     assert "Sant Pere (100%)" in next(c.detail for c in checks if c.name == "unit_cover_sane")
+
+
+def test_missing_official_layers_reject_the_run_unless_made_optional():
+    cfg = make_cfg()
+    df = _fit_population(make_scored(cfg=cfg), cfg)
+    df["green_m2"] = df["area_m2"] * 0.1
+    checks = run_checks(df, _ctx(official_km2=0.0), cfg)
+    assert has_failures(checks) and _status(checks, "official_polygons") == "fail"
+    assert "could not be loaded" in next(c.detail for c in checks if c.name == "official_polygons")
+    optional = make_cfg(green={"official_required": False})
+    assert _status(run_checks(df, _ctx(official_km2=0.0), optional), "official_polygons") == "warn"
+    assert _status(run_checks(df, _ctx(official_km2=4.4), cfg), "official_polygons") == "pass"
+
+
+def test_fallback_snapshot_is_flagged_but_does_not_reject():
+    cfg = make_cfg()
+    df = _fit_population(make_scored(cfg=cfg), cfg)
+    df["green_m2"] = df["area_m2"] * 0.1
+    ok = run_checks(df, _ctx(), cfg)
+    fb = run_checks(df, _ctx(official_fallback=["public_green_over_half_ha"]), cfg)
+    assert _status(ok, "official_live") == "pass" and _status(fb, "official_live") == "warn" and not has_failures(fb)

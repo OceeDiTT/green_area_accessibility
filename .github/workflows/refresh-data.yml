@@ -26,6 +26,8 @@ jobs:
           cache-dependency-path: pyproject.toml
       - name: Install
         run: pip install -e ".[pipeline]"
+      - name: Show library versions (for diagnosis)
+        run: python -c "import geopandas, pyogrio, shapely, pandas, osmnx; print('geopandas', geopandas.__version__, '| pyogrio', pyogrio.__version__, '| shapely', shapely.__version__, '| pandas', pandas.__version__, '| osmnx', osmnx.__version__)"
       - name: Run the pipeline (fails if the quality checks fail; the previous data stays live)
         run: greenspace run
         env:

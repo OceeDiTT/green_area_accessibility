@@ -86,8 +86,17 @@ def run_checks(df: pd.DataFrame, ctx: dict, cfg: CityConfig, previous: pd.DataFr
         warn_only=not cfg.green.exclusion.required)
 
     if cfg.green.use_official:
-        add("official_polygons", float(ctx.get("official_km2", 0)) > 0,
-            f"official polygon layers contribute {ctx.get('official_km2', 0):.2f} km²", warn_only=True)
+        km2 = float(ctx.get("official_km2", 0))
+        add("official_polygons", km2 > 0,
+            f"official polygon layers contribute {km2:.2f} km²"
+            + ("" if km2 > 0 else " - the city's park layers could not be loaded, so the approved OSM + city hybrid is incomplete"),
+            warn_only=not cfg.green.official_required)
+
+    if cfg.green.use_official:
+        fb = list(ctx.get("official_fallback") or [])
+        add("official_live", not fb,
+            "official layers downloaded live from the portal" if not fb else
+            "live download failed; the committed snapshot was used for: " + ", ".join(fb), warn_only=True)
 
     pm = ctx.get("points_method")
     add("sampling_method", pm in (None, cfg.sampling.method),

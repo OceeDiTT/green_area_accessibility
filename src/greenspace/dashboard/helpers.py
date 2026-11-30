@@ -11,7 +11,7 @@ CHECK_LABELS = {
     "city_green_cover": "City-wide green coverage plausible", "unit_cover_bounds": "Green coverage within 0–100 % per barri",
     "unit_cover_sane": "No barri with implausible green coverage", "unit_cover_plausible": "No barri with unusually high green coverage",
     "score_valid": "Scores valid (0–100)", "register_match": "Agreement with the city park register",
-    "exclusion_zone": "Collserola natural park excluded", "official_polygons": "Official park polygons loaded",
+    "exclusion_zone": "Collserola natural park excluded", "official_polygons": "Official park polygons loaded", "official_live": "Official park polygons downloaded live",
     "sampling_method": "Resident sampling method", "sample_points": "Resident sample points", "units_with_points": "Every barri has resident sample points",
     "units_grid_filled": "Barris without building footprints", "rank_drift": "Ranking stability vs previous run",
 }
@@ -112,8 +112,10 @@ def source_rows(src: dict | None) -> pd.DataFrame:
     if src.get("osm_green"):
         add("Parks and gardens", "OpenStreetMap (Overpass API)", "leisure / landuse features", "live query", "ODbL")
     for label, info in (src.get("official_polygons") or {}).items():
-        if "error" in info:
-            add("Parks > 0.5 ha (city)", bcn, f"{label}: not available", "–", "CC BY 4.0")
+        if info.get("fallback"):
+            add("Parks > 0.5 ha (city)", bcn, f"{info.get('resource', label)} (committed snapshot - live download failed)", _year_in(info.get("resource")), "CC BY 4.0")
+        elif "error" in info:
+            add("Parks > 0.5 ha (city)", bcn, f"{label}: NOT LOADED ({str(info['error'])[:140]})", "–", "CC BY 4.0")
         else:
             used = f"{info.get('polygons_kept', '?')} of {info.get('polygons_in_file', '?')} polygons used"
             add("Parks > 0.5 ha (city)", bcn, f"{info.get('resource', label)} ({used})", _year_in(info.get("resource")), "CC BY 4.0")

@@ -26,6 +26,7 @@ class OfficialPolygonSource:
     label: str = ""
     package: str = ""
     formats: list = field(default_factory=lambda: ["gpkg"])
+    bundled: str = ""                                # path of a committed snapshot used ONLY if the live download fails
     name_contains: str = ""                          # pin the file inside the package (e.g. "pev_parcs") so new files never get picked up silently
     layers: list = field(default_factory=list)      # keep only these GeoPackage layers (empty = all polygon layers)
     where: dict = field(default_factory=dict)       # keep features whose column value is in the list   {column: [values]}
@@ -57,6 +58,7 @@ class Exclusion:
 class Green:
     use_osm: bool = True
     use_official: bool = True
+    official_required: bool = True      # the approved hybrid parks source: a run without the official layers is rejected, not published
     osm_tags: dict = field(default_factory=lambda: {
         "leisure": ["park", "garden", "playground", "common", "recreation_ground"],
         "landuse": ["grass", "recreation_ground", "village_green", "meadow"]})

@@ -55,3 +55,8 @@ def test_official_source_filters_are_parsed():
 def test_exclusion_context_defaults():
     e = make_cfg().green.exclusion
     assert e.context_dist_m == 500 and e.flag_share == 0.5
+
+
+def test_bundled_snapshot_path_is_parsed():
+    c = make_cfg(sources={"official_polygons": [{"label": "a", "package": "p", "bundled": "data_static/official/a.gpkg"}]})
+    assert c.sources.official_polygons[0].bundled == "data_static/official/a.gpkg"

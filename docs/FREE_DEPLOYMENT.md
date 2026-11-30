@@ -73,6 +73,18 @@ From then on it runs by itself at 03:17 UTC on the 1st of every month.
 
 ---
 
+## One-time: commit a fallback snapshot of the official park layer
+The monthly job downloads the city's park polygons from the Open Data BCN portal. If that download ever fails on GitHub's servers, the run
+would otherwise be rejected. To make the refresh robust, keep a copy of the file in the repository (about 0.4 MB, from 2019):
+```bat
+greenspace fetch-official          # saves data_static/official/public_green_over_half_ha.gpkg
+git add data_static
+```
+and make sure `configs/barcelona.yaml` has `bundled: data_static/official/public_green_over_half_ha.gpkg` under that source. The pipeline always
+tries the live portal first; the snapshot is used only if that fails, and the run then shows a warning *"Official park polygons downloaded live"*.
+
+---
+
 ## Operating it
 
 | Situation | What happens / what to do |
@@ -102,4 +114,6 @@ the cost is that the dashboard must be rewritten in JavaScript. Ask for it if yo
 | `streamlit: ERROR (spawn error)` / `error restarting streamlit` | Follows a failed dependency install: fix the dependencies first |
 | `ModuleNotFoundError: No module named ...` | Add the package to `requirements.txt` and push |
 | The app opens with "No published data yet" | The `published/` folder is missing from the repository: run `greenspace publish`, `git add published`, commit and push |
+| In the browser: `TypeError: Failed to fetch dynamically imported module ... .js`, with a dropdown or the sidebar missing | Not an app bug: the browser could not download Streamlit's interface files. Cause: a **VPN** (e.g. a university one), a corporate proxy, an ad-blocker, or a stale tab left open during a rebuild. Switch the VPN off / allow `*.streamlit.app`, then hard-refresh (Ctrl + Shift + R). Worth telling your readers |
+| The live dashboard's *Quality checks* show `Official park polygons loaded: 0.00 km²` | A refresh published OSM-only data (old versions treated this as a warning; it now rejects the run). Restore the previous data with `git revert` of the last `data: refresh` commit, update the code, and re-run the workflow |
 | Wrong Python version | The version is chosen when the app is created (Advanced settings). Delete the app and create it again with Python 3.12 |

@@ -1,4 +1,4 @@
-"""Command line: greenspace run | schedule | status | publish | inspect | explore-official | check-config | serve"""
+"""Command line: greenspace run | schedule | status | publish | inspect | explore-official | fetch-official | check-config | serve"""
 import argparse
 import json
 import logging
@@ -91,6 +91,19 @@ def cmd_explore_official(args) -> int:
     return 0
 
 
+def cmd_fetch_official(args) -> int:
+    import importlib
+    from pathlib import Path
+
+    from .ckan import CkanClient
+    from .pipeline import ADAPTERS
+    cfg = _cfg(args)
+    adapter = importlib.import_module(ADAPTERS[cfg.city.adapter])
+    for r in adapter.snapshot_official(CkanClient(cfg.sources.ckan_base), cfg, Path(args.dest)):
+        print(f"saved {r['file']}  ({r['bytes'] / 1024:.0f} KB, from {r['resource']})")
+    return 0
+
+
 def cmd_serve(args) -> int:
     import uvicorn
     uvicorn.run("greenspace.api.app:app", host=args.host, port=args.port, log_level="info")
@@ -126,6 +139,10 @@ def main(argv=None) -> int:
     common(p)
     p.add_argument("--unit", action="append", required=True, help="part of a barri name; repeat for several")
     p.set_defaults(fn=cmd_inspect)
+    p = sub.add_parser("fetch-official", help="download the official park files once, to commit them as the fallback snapshot")
+    common(p)
+    p.add_argument("--dest", default="data_static/official")
+    p.set_defaults(fn=cmd_fetch_official)
     p = sub.add_parser("explore-official", help="show layers / columns / categories inside the official polygon files")
     common(p)
     p.set_defaults(fn=cmd_explore_official)
